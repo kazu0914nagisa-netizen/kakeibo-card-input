@@ -1,55 +1,39 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport"
-      content="width=device-width, initial-scale=1">
-<title>家計簿カード入力</title>
-</head>
-
-<body>
-
-<h2>カード利用明細入力</h2>
-
-<p>Android用家計簿入力フォーム</p>
-
-<label>カード会社</label><br>
-<select>
-  <option>楽天カード</option>
-  <option>三井住友カード</option>
-  <option>Amazonカード</option>
-  <option>PayPayカード</option>
-  <option>auPAYカード</option>
-  <option>Viewカード</option>
-</select>
-
-<br><br>
-
-<label>科目</label><br>
-<select>
-  <option>買い物</option>
-  <option>楽天</option>
-  <option>Amazon</option>
-  <option>交通費</option>
-  <option>その他</option>
-</select>
-
-<br><br>
-
-<label>利用日</label><br>
-<input type="date">
-
-<br><br>
-
-<label>金額</label><br>
-<input type="number">
-
-<br><br>
-
-<button type="button"
-        onclick="alert('公開テスト成功')">
-登録テスト
-</button>
-
-</body>
-</html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>家計簿カード入力</title>
+<style>:root{font-family:system-ui,sans-serif;color:#203044;background:#f2f6fb}body{margin:0;padding:18px}.wrap{max-width:520px;margin:auto}.panel{background:white;padding:22px;border-radius:18px;box-shadow:0 4px 22px #152d4a14}h1{font-size:1.4rem;margin:0 0 8px}p{line-height:1.6}label{display:block;font-weight:650;margin-top:15px}input,select{box-sizing:border-box;width:100%;padding:13px;margin-top:6px;border:1px solid #a9b7c8;border-radius:9px;font-size:16px;background:#fff}button{border:0;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:700;cursor:pointer;background:#1766b5;color:white;margin-top:15px;width:100%}button:disabled{background:#a0acb9;cursor:wait}.secondary{background:#52647a}.note{color:#536579;font-size:.88rem}.result{background:#eaf3ff;padding:12px;border-radius:10px;margin-top:15px;white-space:pre-wrap;overflow-wrap:anywhere}.ok{color:#087443}.err{color:#b52323}#logout{display:none}</style>
+<script defer src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script></head>
+<body><main class="wrap"><section class="panel"><h1>カード利用明細入力</h1><p class="note">Android入力 → OneDrive保存 → Windowsで一括取込</p>
+<div id="account" class="note">未ログイン</div><button id="login" type="button">Microsoftアカウントでログイン</button><button id="logout" class="secondary" type="button">ログアウト</button>
+<form id="entry"><label for="card">カード会社</label><select id="card" required><option value="">選択してください</option><option>楽天カード</option><option>三井住友カード</option><option>Amazonカード</option><option>PayPayカード</option><option>auPAYカード</option><option>Viewカード</option></select>
+<label for="category">科目</label><select id="category" required><option value="">先にカード会社を選択</option></select>
+<label for="used">利用日</label><input id="used" type="date" required>
+<label for="amount">金額（円）</label><input id="amount" type="number" inputmode="numeric" min="1" max="999999999" step="1" required>
+<label for="payment">支払い月（参考）</label><input id="payment" readonly placeholder="入力すると自動計算">
+<button id="save" type="submit">OneDriveに保存</button></form>
+<div id="status" class="result" role="status" aria-live="polite">ログイン後に入力して保存してください。</div><p class="note">保存先：OneDrive / カード入力データ / 明細ID.json。家計簿.xlsxへの転記はWindows側で行います。</p></section></main>
+<script>
+'use strict';
+const CLIENT_ID='3d93a1bf-af21-4f64-b0ff-96e95ece021d';
+const REDIRECT_URI='https://kazu0914nagisa-netizen.github.io/kakeibo-card-input/';
+const GRAPH='https://graph.microsoft.com/v1.0';
+const SCOPES=['Files.ReadWrite'];
+const categories={ '楽天カード':['楽天','買い物'], '三井住友カード':['買い物','その他'], 'Amazonカード':['Amazon','買い物','その他'], 'PayPayカード':['買い物','その他'], 'auPAYカード':['買い物','その他'], 'Viewカード':['交通費','買い物','その他'] };
+const $=id=>document.getElementById(id);
+let app, busy=false;
+function message(text,error=false){$('status').textContent=text;$('status').className='result '+(error?'err':'ok');}
+function localToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+function paymentMonth(){const date=$('used').value, card=$('card').value, cat=$('category').value;if(!date||!card||!cat){$('payment').value='';return;}const [y,m,d]=date.split('-').map(Number);let offset=1;if(card==='楽天カード'&&cat==='楽天')offset=d<=25?1:2;else if(card==='auPAYカード')offset=d<=10?1:2;else if(card==='Viewカード')offset=d<=5?1:2;const month=new Date(y,m-1+offset,1);$('payment').value=month.getFullYear()+'/'+String(month.getMonth()+1).padStart(2,'0');}
+$('card').addEventListener('change',()=>{const s=$('category');s.replaceChildren(new Option('選択してください',''));for(const c of (categories[$('card').value]||[]))s.add(new Option(c,c));paymentMonth();});
+$('category').addEventListener('change',paymentMonth);$('used').addEventListener('change',paymentMonth);
+function account(){return app&&app.getAllAccounts()[0];}
+function refreshAccount(){const a=account();$('account').textContent=a?'ログイン中：'+(a.username||a.name||'Microsoftアカウント'):'未ログイン';$('login').style.display=a?'none':'block';$('logout').style.display=a?'block':'none';}
+async function start(){ $('used').value=localToday(); if(!window.msal){message('認証ライブラリを読み込めません。通信環境を確認してください。',true);return;}app=new msal.PublicClientApplication({auth:{clientId:CLIENT_ID,authority:'https://login.microsoftonline.com/consumers',redirectUri:REDIRECT_URI,navigateToLoginRequestUrl:false},cache:{cacheLocation:'sessionStorage'}});try{const result=await app.handleRedirectPromise();if(result&&result.account)app.setActiveAccount(result.account);refreshAccount();if(account())message('ログイン済みです。明細を入力できます。');}catch(e){message('ログイン処理エラー：'+e.message,true);}}
+$('login').addEventListener('click',async()=>{if(!app)return;try{await app.loginRedirect({scopes:SCOPES});}catch(e){message('ログイン開始エラー：'+e.message,true);}});
+$('logout').addEventListener('click',async()=>{if(app&&account())await app.logoutRedirect({account:account(),postLogoutRedirectUri:REDIRECT_URI});});
+async function token(){const a=account();if(!a)throw Error('先にMicrosoftアカウントでログインしてください。');try{return (await app.acquireTokenSilent({scopes:SCOPES,account:a})).accessToken;}catch(e){if(e instanceof msal.InteractionRequiredAuthError){await app.acquireTokenRedirect({scopes:SCOPES,account:a});throw Error('認証画面に移動します。戻ってから再度保存してください。');}throw e;}}
+async function graph(path,accessToken,options={}){const r=await fetch(GRAPH+path,{...options,headers:{Authorization:'Bearer '+accessToken,...options.headers}});if(!r.ok){let detail='';try{const data=await r.json();detail=data.error?.message||'';}catch{}const error=new Error('Graph HTTP '+r.status+(detail?'：'+detail:''));error.status=r.status;throw error;}return r.status===204?null:r.json();}
+async function ensureFolder(t){const root='/me/drive/root:/'+encodeURIComponent('カード入力データ');try{const f=await graph(root,t);if(!f.folder)throw Error('同名のファイルが存在します。');return f.id;}catch(e){if(e.status!==404)throw e;}try{const f=await graph('/me/drive/root/children',t,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'カード入力データ',folder:{},'@microsoft.graph.conflictBehavior':'fail'})});return f.id;}catch(e){if(e.status===409){const f=await graph(root,t);if(f.folder)return f.id;}throw e;}}
+$('entry').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const card=$('card').value,cat=$('category').value,date=$('used').value,amount=Number($('amount').value);if(!(categories[card]||[]).includes(cat)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isSafeInteger(amount)||amount<=0||amount>999999999){message('入力内容を確認してください。',true);return;}if(!window.crypto||!crypto.randomUUID){message('このブラウザーは明細IDの生成に対応していません。',true);return;}
+const id=crypto.randomUUID(),record={schemaVersion:1,id,cardName:card,kamoku:cat,useDate:date,amount,paymentMonth:$('payment').value,createdAt:new Date().toISOString()};busy=true;$('save').disabled=true;message('OneDriveへ保存中です…');try{const t=await token();const folderId=await ensureFolder(t);const filename=id+'.json';const path='/me/drive/items/'+encodeURIComponent(folderId)+':/'+encodeURIComponent(filename)+':/content';await graph(path,t,{method:'PUT',headers:{'Content-Type':'application/json','If-None-Match':'*'},body:JSON.stringify(record,null,2)});message('保存成功！\n明細ID：'+id+'\n支払い月：'+record.paymentMonth+'\nWindowsでの一括取込待ちです。');$('amount').value='';}catch(err){message('保存できませんでした：'+err.message+'\n保存結果が不明な場合は、OneDriveのフォルダーを確認してから再登録してください。',true);}finally{busy=false;$('save').disabled=false;}});
+window.addEventListener('load',start);
+</script></body></html>
