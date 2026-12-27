@@ -1,0 +1,18 @@
+{
+  "name": "家計簿カード明細入力",
+  "short_name": "家計簿",
+  "description": "Android用カード利用明細入力",
+  "start_url": "/kakeibo-card-input/",
+  "scope": "/kakeibo-card-input/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0078D4",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
